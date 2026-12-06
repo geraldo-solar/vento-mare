@@ -20,7 +20,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#fbf3e4,#06181f);--card:light-dark(#fffaf1,#0c2630);--ink:light-dark(#0f2f38,#e6f3f2);--mute:light-dark(#5b6f72,#93b0b3);--line:light-dark(#ead9bb,#1d3d47);--sea:light-dark(#0a8796,#0a5f6d);--sea2:light-dark(#075a6c,#05303c);--coral:#ff5a3c;--sand:#f4dfb6}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Outfit,system-ui,sans-serif;overflow-x:clip}
+html,body{overflow-x:hidden;max-width:100%}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Outfit,system-ui,sans-serif;overflow-x:clip}
 h1,h2,.big{font-family:Unbounded,Outfit,sans-serif;line-height:1.05;text-wrap:balance;margin:0}
 h2{font-size:clamp(22px,3vw,30px);margin-bottom:6px}
 a{color:inherit}
@@ -65,7 +65,7 @@ th:first-child,td:first-child{text-align:left}
 .arr{display:inline-block;width:18px;height:18px;vertical-align:-4px}
 .fig{position:relative;min-height:260px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
 .tides{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-.tides span{border:1px solid var(--line);border-radius:12px;padding:6px 10px;font-size:15px;white-space:nowrap}
+.tides span{border:1px solid var(--line);border-radius:12px;padding:6px 10px;font-size:15px;max-width:100%}.tides b{white-space:nowrap}
 .legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute);margin-top:8px}
 .legend i{display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:5px;vertical-align:0}
 .src{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-top:16px}
@@ -76,7 +76,7 @@ th:first-child,td:first-child{text-align:left}
 .note{font-size:14px;color:var(--mute);max-width:70ch}
 .cmp td,.cmp th{white-space:normal}
 @media(max-width:820px){.hero,.grid2{grid-template-columns:minmax(0,1fr)}.comp{max-width:280px}}
-@media(max-width:600px){table{font-size:13px}.facts b{font-size:17px}.hide-s{display:none}}
+@media(max-width:600px){table{font-size:13px}.facts b{font-size:15px;white-space:normal}.facts{gap:6px}.facts div{padding:8px}.hide-s{display:none}}
 @media(prefers-reduced-motion:no-preference){#needle{transition:transform .6s cubic-bezier(.3,1.4,.5,1)}}
 </style>
 </head>
