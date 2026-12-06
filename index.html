@@ -32,7 +32,7 @@ a{color:inherit}
 .brand{display:flex;gap:12px;align-items:center}.brand h1{font-size:clamp(26px,4vw,40px)}
 .spots{display:flex;flex-wrap:wrap;gap:8px}
 .chip{font:500 16px Outfit,sans-serif;min-height:44px;padding:8px 16px;border-radius:999px;border:1.5px solid rgba(255,255,255,.5);background:transparent;color:inherit;cursor:pointer}
-.chip[aria-pressed=true]{background:var(--sand);color:#0f2f38;border-color:var(--sand)}
+.chip:disabled{opacity:.5;cursor:wait}.chip[aria-pressed=true]{background:var(--sand);color:#0f2f38;border-color:var(--sand)}
 .chip:focus-visible,.day:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
 .stamp{font-size:14px;opacity:.85;margin-top:10px}
 .hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center;margin-top:clamp(20px,3vw,36px)}
@@ -145,7 +145,7 @@ th:first-child,td:first-child{text-align:left}
   <div class="wrap">
    <h2>De onde vem cada dado</h2>
    <p class="note"><b>Vento:</b> Open-Meteo, que entrega gratuitamente os modelos que os sites de kite usam: ECMWF (o padrão do Windy), GFS (a base do Windguru e do Windfinder), ICON (alemão), UKMO (britânico) e Météo-France (este cobre só os primeiros 4 a 5 dias). O vento é lido no ponto de mar mais próximo da praia, onde se veleja. O ponto em terra, que usei na primeira versão, perde 5 a 7 nós por causa do atrito com o solo nos modelos.<br>
-   <b>Maré:</b> modelo de nível do mar da Open-Meteo, ajustado à estação de marés de Salinópolis: comparei 15 preamares e baixa-mares com a tábua do Windfinder e corrigi +25 min nas preamares, +50 min nas baixa-mares e a altura para o nível de redução. Diferença restante: cerca de 10 min e 20 cm. Para Algodoal usei o mesmo ajuste, então trate como estimativa.<br>
+   <b>Maré:</b> modelo de nível do mar da Open-Meteo, ajustado à estação de marés de Salinópolis: comparei 15 preamares e baixa-mares com a tábua do Windfinder e corrigi +25 min nas preamares, +50 min nas baixa-mares e a altura para o nível de redução. Diferença restante: cerca de 10 min e 20 cm. Para Algodoal, Crispim e Ajuruteua usei o mesmo ajuste, então trate como estimativa. Em Mosqueiro e Icoaraci, dentro da baía, a maré segue a de Salinópolis com atraso e altura menores, tirados das tábuas do Windfinder para Mosqueiro e Belém: preamar cerca de 3h30 depois em Mosqueiro e 3h50 depois em Icoaraci. Lá o vento também vem da água da baía, não do mar aberto.<br>
    <b>Ondas, chuva e temperatura:</b> Open-Meteo (marine e GFS).</p>
    <div class="card" style="margin-top:16px">
     <b>Conferência de hoje, 6/12, em Salinópolis</b>
@@ -179,7 +179,12 @@ const RAW = {"atalaia":{"E":[[19,20,19,18,17,17,18,19,18,16,17,15,15,16,18,19,17
 // Para adicionar um spot: inclua aqui nome, praia e coordenadas.
 const SPOTS = [
  {id:'atalaia', nome:'Salinópolis', praia:'Praia do Atalaia', lat:-0.590, lon:-47.315},
- {id:'algodoal', nome:'Algodoal', praia:'Ilha de Maiandeua', lat:-0.585, lon:-47.580}
+ {id:'algodoal', nome:'Algodoal', praia:'Ilha de Maiandeua', lat:-0.585, lon:-47.580},
+ {id:'crispim', nome:'Crispim', praia:'Marapanim', lat:-0.620, lon:-47.650},
+ {id:'ajuruteua', nome:'Ajuruteua', praia:'Bragança', lat:-0.835, lon:-46.605},
+ // Na baía a maré vem da de Salinópolis, com atraso e altura das tábuas de Mosqueiro e Belém.
+ {id:'mosqueiro', nome:'Mosqueiro', praia:'Baía do Marajó', lat:-1.070, lon:-48.420, tref:'atalaia', dH:212, dL:187, a:-0.085, b:0.732},
+ {id:'icoaraci', nome:'Icoaraci', praia:'Baía do Guajará', lat:-1.300, lon:-48.490, tref:'atalaia', dH:233, dL:258, a:0.054, b:0.669}
 ];
 let START = '2026-12-06', STAMP = 'Previsão gerada em 6/12/2026 às 14h50 (horário de Belém)';
 const MODS = ['E','G','I','U','M'];
@@ -201,20 +206,21 @@ function rating(k){
 }
 function circMean(ds){ let x=0,y=0; for (const d of ds){ x+=Math.cos(d*Math.PI/180); y+=Math.sin(d*Math.PI/180);} return (Math.atan2(y,x)*180/Math.PI+360)%360; }
 
-function build(r){
+function build(r, sp){
  const n = r.E[0].length, slots = [];
  for (let i=0;i<n;i++){
   const ok = MODS.filter(k => r[k] && r[k][0][i] != null), sp = ok.map(k => r[k][0][i]), gu = ok.map(k => r[k][1][i]);
   const all = MODS.map(k => r[k] && r[k][0][i] != null ? r[k][0][i] : '–');
   slots.push({m:i*180, s:Math.round(sp.reduce((a,b)=>a+b)/sp.length), mn:Math.min(...sp), mx:Math.max(...sp), sp:all, g:Math.round(gu.reduce((a,b)=>a+b)/gu.length), gmax:Math.max(...gu), d:circMean(ok.map(k => r[k][2][i])), t:r.t[i], p:r.p[i], wh:r.wh[i]});
  }
- const tide = r.tide.map(([m,v,ty]) => ({m: m + (ty==='H' ? 25 : 50), h: 2.65 + 0.92*v, ty}));
+ const tide = sp && sp.tref ? (DATA[sp.tref] ? DATA[sp.tref].tide.map(t => ({m: t.m + (t.ty==='H' ? sp.dH : sp.dL), h: sp.a + sp.b*t.h, ty: t.ty})) : [])
+  : r.tide.map(([m,v,ty]) => ({m: m + (ty==='H' ? 25 : 50), h: 2.65 + 0.92*v, ty}));
  return {slots, tide};
 }
-let DATA = {}; for (const s of SPOTS) DATA[s.id] = build(RAW[s.id]);
+let DATA = {}; for (const s of SPOTS) if (RAW[s.id]) DATA[s.id] = build(RAW[s.id], s);
 
 let spot = 'atalaia', day = 0;
-try { spot = localStorage.getItem('vm-spot') || spot; if (!DATA[spot]) spot = 'atalaia'; } catch(e){}
+let want = spot; try { want = localStorage.getItem('vm-spot') || spot; } catch(e){} spot = DATA[want] ? want : 'atalaia';
 function belemNow(){ const d = new Date(Date.now() - 3*3600e3); return d; }
 function minsSinceStart(){ const st = Date.parse(START+'T00:00:00-03:00'); return (Date.now() - st)/60000; }
 { const ms = minsSinceStart(); const di = Math.floor(ms/1440); if (di >= 0 && di < 7) day = di; }
@@ -233,7 +239,7 @@ function summary(i){
 }
 
 function renderSpots(){
- $('spots').innerHTML = SPOTS.map(s => `<button class="chip" data-s="${esc(s.id)}" aria-pressed="${s.id===spot}">${esc(s.nome)}<span class="hide-s"> · ${esc(s.praia)}</span></button>`).join('');
+ $('spots').innerHTML = SPOTS.map(s => `<button class="chip" data-s="${esc(s.id)}" aria-pressed="${s.id===spot}"${DATA[s.id]?'':' disabled title="carregando previsão"'}>${esc(s.nome)}<span class="hide-s"> · ${esc(s.praia)}</span></button>`).join('');
 }
 function renderHero(){
  const sm = summary(day), L = dayLabel(day), sp = SPOTS.find(s => s.id===spot);
@@ -268,7 +274,7 @@ function renderHours(){
   <td><span class="kn" style="background:${wc(s.s)}">${s.s}</span></td><td>${s.g}</td>
   <td>${arrow(s.d)} ${card(s.d)}</td>
   <td class="hide-s" style="color:var(--mute);font-size:13px">${s.sp.join(' ')}</td>
-  <td>${s.wh.toFixed(1)} m</td><td>${s.p}%</td><td class="hide-s">${s.t}°</td></tr>`).join('');
+  <td>${s.wh==null?'–':s.wh.toFixed(1)+' m'}</td><td>${s.p}%</td><td class="hide-s">${s.t}°</td></tr>`).join('');
  $('hours').innerHTML = `<tr><th>Hora</th><th>Vento</th><th>Rajada</th><th>Direção</th><th class="hide-s" title="ECMWF / GFS / ICON / UKMO / Météo-France">Modelos E/G/I/U/M</th><th>Ondas</th><th>Chuva</th><th class="hide-s">Temp.</th></tr>${rows}`;
 }
 function tideAt(m){
@@ -323,20 +329,21 @@ renderAll();
 // Atualização ao vivo: funciona quando a página roda fora do visualizador (por ex. hospedada num site próprio).
 async function live(sp){
  const w = `https://api.open-meteo.com/v1/forecast?latitude=${sp.lat}&longitude=${sp.lon}&cell_selection=sea&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,temperature_2m,precipitation_probability&models=ecmwf_ifs025,gfs_seamless,icon_seamless,ukmo_seamless,meteofrance_seamless&wind_speed_unit=kn&timezone=America%2FBelem&forecast_days=7`;
- const m = `https://marine-api.open-meteo.com/v1/marine?latitude=${sp.lat+0.03}&longitude=${sp.lon}&hourly=sea_level_height_msl,wave_height&timezone=America%2FBelem&forecast_days=7&cell_selection=sea`;
- const [a, b] = await Promise.all([fetch(w).then(r=>r.json()), fetch(m).then(r=>r.json())]);
- const h = a.hourly, k = b.hourly, p3 = arr => arr.filter((_,i)=>i%3===0), r = {};
+ const m = sp.tref ? null : `https://marine-api.open-meteo.com/v1/marine?latitude=${sp.lat+0.03}&longitude=${sp.lon}&hourly=sea_level_height_msl,wave_height&timezone=America%2FBelem&forecast_days=7&cell_selection=sea`;
+ const [a, b] = await Promise.all([fetch(w).then(r=>r.json()), m ? fetch(m).then(r=>r.json()) : null]);
+ const h = a.hourly, k = b ? b.hourly : {wave_height: [], sea_level_height_msl: []}, p3 = arr => arr.filter((_,i)=>i%3===0), r = {};
  for (const [md,nm] of [['ecmwf_ifs025','E'],['gfs_seamless','G'],['icon_seamless','I'],['ukmo_seamless','U'],['meteofrance_seamless','M']]) r[nm] = [p3(h['wind_speed_10m_'+md]).map(v=>v==null?null:Math.round(v)), p3(h['wind_gusts_10m_'+md]).map(v=>v==null?null:Math.round(v)), p3(h['wind_direction_10m_'+md])];
- r.t = p3(h.temperature_2m_gfs_seamless).map(v=>Math.round(v??0)); r.p = p3(h.precipitation_probability_gfs_seamless).map(v=>v??0); r.wh = p3(k.wave_height).map(v=>v??0);
+ r.t = p3(h.temperature_2m_gfs_seamless).map(v=>Math.round(v??0)); r.p = p3(h.precipitation_probability_gfs_seamless).map(v=>v??0); r.wh = p3(h.time).map((_,i) => k.wave_height[i*3] ?? null);
  const sl = k.sea_level_height_msl; r.tide = [];
  for (let i=1;i<sl.length-1;i++){ const x=sl[i-1],y=sl[i],z=sl[i+1]; if (x==null||y==null||z==null) continue; if ((y>x&&y>=z)||(y<x&&y<=z)){ const den=x-2*y+z, off=den?0.5*(x-z)/den:0; r.tide.push([Math.round((i+off)*60), y-0.25*(x-z)*off, y>x?'H':'L']); } }
  return {r, start: h.time[0].slice(0,10)};
 }
 (async () => {
  try {
-  const res = await Promise.all(SPOTS.map(live));
-  res.forEach(({r}, i) => { DATA[SPOTS[i].id] = build(r); });
-  START = res[0].start; STAMP = 'Previsão ao vivo, atualizada agora';
+  const res = await Promise.allSettled(SPOTS.map(live));
+  if (res[0].status !== 'fulfilled') return;
+  res.forEach((x, i) => { if (x.status === 'fulfilled') DATA[SPOTS[i].id] = build(x.value.r, SPOTS[i]); });
+  START = res[0].value.start; if (DATA[want]) spot = want; STAMP = 'Previsão ao vivo, atualizada agora';
   const ms = minsSinceStart(); day = Math.min(6, Math.max(0, Math.floor(ms/1440)));
   renderAll();
  } catch(e) { /* sem acesso à internet a partir do visualizador: segue com a previsão salva */ }
