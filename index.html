@@ -141,35 +141,6 @@ th:first-child,td:first-child{text-align:left}
   </div>
  </section>
 
- <section class="band" id="fontes">
-  <div class="wrap">
-   <h2>De onde vem cada dado</h2>
-   <p class="note"><b>Vento:</b> Open-Meteo, que entrega gratuitamente os modelos que os sites de kite usam: ECMWF (o padrão do Windy), GFS (a base do Windguru e do Windfinder), ICON (alemão), UKMO (britânico) e Météo-France (este cobre só os primeiros 4 a 5 dias). O vento é lido no ponto de mar mais próximo da praia, onde se veleja. O ponto em terra, que usei na primeira versão, perde 5 a 7 nós por causa do atrito com o solo nos modelos.<br>
-   <b>Maré:</b> modelo de nível do mar da Open-Meteo, ajustado à estação de marés de Salinópolis: comparei 15 preamares e baixa-mares com a tábua do Windfinder e corrigi +25 min nas preamares, +50 min nas baixa-mares e a altura para o nível de redução. Diferença restante: cerca de 10 min e 20 cm. Para Algodoal, Crispim e Ajuruteua usei o mesmo ajuste, então trate como estimativa. Em Mosqueiro e Icoaraci, dentro da baía, a maré segue a de Salinópolis com atraso e altura menores, tirados das tábuas do Windfinder para Mosqueiro e Belém: preamar cerca de 3h30 depois em Mosqueiro e 3h50 depois em Icoaraci. Lá o vento também vem da água da baía, não do mar aberto.<br>
-   <b>Ondas, chuva e temperatura:</b> Open-Meteo (marine e GFS).<br><b>Fases da lua:</b> calculadas na própria página pela posição do Sol e da Lua. Perto da lua nova e da cheia a maré é de sizígia, com preamar mais alta e baixa-mar mais seca; nos quartos é de quadratura, com variação menor.</p>
-   <div class="card" style="margin-top:16px">
-    <b>Conferência de hoje, 6/12, em Salinópolis</b>
-    <div class="scroll"><table class="cmp" style="margin-top:8px">
-     <tr><th>Item</th><th>Este app</th><th>Windfinder</th></tr>
-     <tr><td>Vento 9h–18h</td><td>16–17 nós (média), rajadas até 24</td><td>12–13 nós, rajadas até 21</td></tr>
-     <tr><td>Preamar</td><td>05:14 e 17:28</td><td>05:19 e 17:30</td></tr>
-     <tr><td>Baixa-mar</td><td>11:37</td><td>11:43</td></tr>
-    </table></div>
-    <p class="note">Com o vento lido sobre o mar, o app fica acima do Windfinder em Salinópolis. A previsão do Windfinder para a cidade parece usar um ponto em terra, por isso marca menos vento.</p>
-   </div>
-   <div class="src">
-    <a href="https://www.windguru.cz" target="_blank" rel="noopener"><b>Windguru <span class="tag">kite</span></b><p>O mais usado por kitesurfistas. Tabela com GFS, ICON e o modelo próprio WG. Procure "Salinópolis".</p></a>
-    <a href="https://www.windy.com/-0.590/-47.315" target="_blank" rel="noopener"><b>Windy <span class="tag">mapa</span></b><p>Mapa animado do vento. Bom para comparar ECMWF, GFS e ICON lado a lado.</p></a>
-    <a href="https://www.windfinder.com/forecast/salinopolis" target="_blank" rel="noopener"><b>Windfinder Salinópolis <span class="tag">kite</span></b><p>Previsão e superprevisão do spot, com tábua de marés. Também tem a Praia do Maçarico.</p></a>
-    <a href="https://www.windfinder.com/tide/salinopolis" target="_blank" rel="noopener"><b>Windfinder Marés <span class="tag">maré</span></b><p>Horários e alturas de preia e baixa-mar da estação de Salinópolis. Usada para calibrar o app.</p></a>
-    <a href="https://www.marinha.mil.br/chm/tabuas-de-mare" target="_blank" rel="noopener"><b>Marinha do Brasil (CHM/DHN) <span class="tag">oficial</span></b><p>Tábua de marés oficial dos portos brasileiros. A referência legal para horários de maré.</p></a>
-    <a href="https://windy.app/pt/forecast2/spot/372576/Atalaia+pedras" target="_blank" rel="noopener"><b>Windy.app Atalaia <span class="tag">spot</span></b><p>Spot cadastrado na Atalaia, com estatísticas do vento por mês.</p></a>
-    <a href="https://www.surf-forecast.com" target="_blank" rel="noopener"><b>Surf-Forecast <span class="tag">ondas</span></b><p>Ondulação, período e vento para surf e kite wave.</p></a>
-    <a href="https://open-meteo.com" target="_blank" rel="noopener"><b>Open-Meteo <span class="tag">dados do app</span></b><p>API aberta e gratuita de onde o app tira vento, ondas e maré.</p></a>
-   </div>
-   <p class="note" id="foot" style="margin-top:18px"></p>
-  </div>
- </section>
 </main>
 
 <script>
@@ -334,8 +305,6 @@ function renderLegend(){
 function renderAll(){
  renderSpots(); renderHero(); renderDays(); renderHours(); drawTide(); drawWeek(); renderLegend();
  $('stamp').textContent = STAMP + ' · Vento sobre o mar, 5 modelos (Open-Meteo), maré calibrada pela estação de Salinópolis';
- const sp = SPOTS.find(s => s.id===spot);
- $('foot').textContent = `Coordenadas do spot: ${sp.lat.toFixed(3)}, ${sp.lon.toFixed(3)}. Horários no fuso de Belém (UTC−3). A previsão é uma estimativa de modelos: confira sempre o céu e o mar antes de entrar na água.`;
 }
 
 $('spots').addEventListener('change', e => { spot = e.target.value; renderAll(); });
