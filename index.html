@@ -30,7 +30,7 @@ a{color:inherit}
 .sea .waves{position:absolute;left:0;right:0;bottom:-1px;width:100%;height:70px}
 .top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
 .brand{display:flex;gap:12px;align-items:center}.brand h1{font-size:clamp(26px,4vw,40px)}
-.spots{display:flex;flex-wrap:wrap;gap:8px}
+.pick{position:relative;display:inline-block}.pick select{appearance:none;-webkit-appearance:none;font:600 17px Outfit,sans-serif;min-height:48px;padding:10px 44px 10px 18px;border-radius:999px;border:0;background:var(--sand);color:#0f2f38;cursor:pointer;max-width:100%}.pick::after{content:"";position:absolute;right:18px;top:50%;width:9px;height:9px;border-right:2.5px solid #0f2f38;border-bottom:2.5px solid #0f2f38;transform:translateY(-70%) rotate(45deg);pointer-events:none}.pick select:focus-visible{outline:3px solid var(--coral);outline-offset:2px}.pick label{display:block;font-size:13px;opacity:.85;margin:0 0 4px 6px}
 .chip{font:500 16px Outfit,sans-serif;min-height:44px;padding:8px 16px;border-radius:999px;border:1.5px solid rgba(255,255,255,.5);background:transparent;color:inherit;cursor:pointer}
 .chip:disabled{opacity:.5;cursor:wait}.chip[aria-pressed=true]{background:var(--sand);color:#0f2f38;border-color:var(--sand)}
 .chip:focus-visible,.day:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
@@ -88,7 +88,7 @@ th:first-child,td:first-child{text-align:left}
     <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><path d="M6 6 C20 2 34 8 40 16 L24 22 Z" fill="#ff5a3c"/><path d="M24 22 L40 16 C38 24 33 30 26 32 Z" fill="#f4dfb6"/><path d="M24 22 C18 30 14 36 10 40" stroke="#f2fbfa" stroke-width="1.5" fill="none"/></svg>
     <h1>Vento &amp; Maré</h1>
    </div>
-   <div class="spots" id="spots" role="group" aria-label="Escolha o spot"></div>
+   <div class="pick"><label for="spots">Local</label><select id="spots"></select></div>
   </div>
   <div class="stamp" id="stamp">Carregando previsão…</div>
   <div class="hero">
@@ -236,7 +236,7 @@ function build(r, sp){
 let DATA = {}; for (const s of SPOTS) if (RAW[s.id]) DATA[s.id] = build(RAW[s.id], s);
 
 let spot = 'atalaia', day = 0;
-let want = spot; try { want = localStorage.getItem('vm-spot') || spot; } catch(e){} spot = DATA[want] ? want : 'atalaia';
+
 function belemNow(){ const d = new Date(Date.now() - 3*3600e3); return d; }
 function minsSinceStart(){ const st = Date.parse(START+'T00:00:00-03:00'); return (Date.now() - st)/60000; }
 { const ms = minsSinceStart(); const di = Math.floor(ms/1440); if (di >= 0 && di < 7) day = di; }
@@ -255,7 +255,7 @@ function summary(i){
 }
 
 function renderSpots(){
- $('spots').innerHTML = SPOTS.map(s => `<button class="chip" data-s="${esc(s.id)}" aria-pressed="${s.id===spot}"${DATA[s.id]?'':' disabled title="carregando previsão"'}>${esc(s.nome)}<span class="hide-s"> · ${esc(s.praia)}</span></button>`).join('');
+ $('spots').innerHTML = SPOTS.map(s => `<option value="${esc(s.id)}"${s.id===spot?' selected':''}${DATA[s.id]?'':' disabled'}>${esc(s.nome)} · ${esc(s.praia)}${DATA[s.id]?'':' (carregando)'}</option>`).join('');
 }
 function renderHero(){
  const sm = summary(day), L = dayLabel(day), sp = SPOTS.find(s => s.id===spot);
@@ -338,7 +338,7 @@ function renderAll(){
  $('foot').textContent = `Coordenadas do spot: ${sp.lat.toFixed(3)}, ${sp.lon.toFixed(3)}. Horários no fuso de Belém (UTC−3). A previsão é uma estimativa de modelos: confira sempre o céu e o mar antes de entrar na água.`;
 }
 
-$('spots').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; spot = b.dataset.s; try{localStorage.setItem('vm-spot', spot);}catch(_){} renderAll(); });
+$('spots').addEventListener('change', e => { spot = e.target.value; renderAll(); });
 $('days').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return; day = +b.dataset.d; renderAll(); });
 document.addEventListener('keydown', e => { if (e.target.closest && e.target.closest('input,textarea')) return; if (e.key==='ArrowRight' && day<6){ day++; renderAll(); } if (e.key==='ArrowLeft' && day>0){ day--; renderAll(); } });
 const roT = new ResizeObserver(drawTide); roT.observe($('tsvg'));
@@ -362,7 +362,7 @@ async function live(sp){
   const res = await Promise.allSettled(SPOTS.map(live));
   if (res[0].status !== 'fulfilled') return;
   res.forEach((x, i) => { if (x.status === 'fulfilled') DATA[SPOTS[i].id] = build(x.value.r, SPOTS[i]); });
-  START = res[0].value.start; if (DATA[want]) spot = want; STAMP = 'Previsão ao vivo, atualizada agora';
+  START = res[0].value.start; STAMP = 'Previsão ao vivo, atualizada agora';
   const ms = minsSinceStart(); day = Math.min(6, Math.max(0, Math.floor(ms/1440)));
   renderAll();
  } catch(e) { /* sem acesso à internet a partir do visualizador: segue com a previsão salva */ }
