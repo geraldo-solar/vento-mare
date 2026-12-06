@@ -146,7 +146,7 @@ th:first-child,td:first-child{text-align:left}
    <h2>De onde vem cada dado</h2>
    <p class="note"><b>Vento:</b> Open-Meteo, que entrega gratuitamente os modelos que os sites de kite usam: ECMWF (o padrão do Windy), GFS (a base do Windguru e do Windfinder), ICON (alemão), UKMO (britânico) e Météo-France (este cobre só os primeiros 4 a 5 dias). O vento é lido no ponto de mar mais próximo da praia, onde se veleja. O ponto em terra, que usei na primeira versão, perde 5 a 7 nós por causa do atrito com o solo nos modelos.<br>
    <b>Maré:</b> modelo de nível do mar da Open-Meteo, ajustado à estação de marés de Salinópolis: comparei 15 preamares e baixa-mares com a tábua do Windfinder e corrigi +25 min nas preamares, +50 min nas baixa-mares e a altura para o nível de redução. Diferença restante: cerca de 10 min e 20 cm. Para Algodoal, Crispim e Ajuruteua usei o mesmo ajuste, então trate como estimativa. Em Mosqueiro e Icoaraci, dentro da baía, a maré segue a de Salinópolis com atraso e altura menores, tirados das tábuas do Windfinder para Mosqueiro e Belém: preamar cerca de 3h30 depois em Mosqueiro e 3h50 depois em Icoaraci. Lá o vento também vem da água da baía, não do mar aberto.<br>
-   <b>Ondas, chuva e temperatura:</b> Open-Meteo (marine e GFS).</p>
+   <b>Ondas, chuva e temperatura:</b> Open-Meteo (marine e GFS).<br><b>Fases da lua:</b> calculadas na própria página pela posição do Sol e da Lua. Perto da lua nova e da cheia a maré é de sizígia, com preamar mais alta e baixa-mar mais seca; nos quartos é de quadratura, com variação menor.</p>
    <div class="card" style="margin-top:16px">
     <b>Conferência de hoje, 6/12, em Salinópolis</b>
     <div class="scroll"><table class="cmp" style="margin-top:8px">
@@ -206,6 +206,22 @@ function rating(k){
 }
 function circMean(ds){ let x=0,y=0; for (const d of ds){ x+=Math.cos(d*Math.PI/180); y+=Math.sin(d*Math.PI/180);} return (Math.atan2(y,x)*180/Math.PI+360)%360; }
 
+// Fase da lua: posições aproximadas do Sol e da Lua (erro de poucas horas nas datas das fases).
+function elong(t){ const r=Math.PI/180, d=(t-Date.UTC(2000,0,1,12))/864e5, lm=218.316+13.176396*d+6.289*Math.sin((134.963+13.064993*d)*r), g=357.529+0.98560028*d, ls=280.459+0.98564736*d+1.915*Math.sin(g*r)+0.02*Math.sin(2*g*r); return ((lm-ls)%360+360)%360; }
+function moon(i){
+ const t0 = Date.parse(START+'T03:00:00Z') + i*864e5, e0 = elong(t0), e1 = elong(t0+864e5), e = elong(t0+432e5);
+ const ill = Math.round((1-Math.cos(e*Math.PI/180))/2*100);
+ const cross = a => { const x=((a-e0)%360+360)%360, y=((e1-e0)%360+360)%360; return x>0 && x<=y; };
+ let nome = cross(0)||e0>e1 ? 'Lua nova' : cross(90) ? 'Quarto crescente' : cross(180) ? 'Lua cheia' : cross(270) ? 'Quarto minguante' : e < 180 ? 'Crescente' : 'Minguante';
+ const dn = Math.min(e, 360-e), df = Math.abs(e-180);
+ const mare = Math.min(dn, df) < 30 ? 'maré de sizígia: preamar mais alta e baixa-mar mais seca' : Math.abs(dn-90) < 30 ? 'maré de quadratura: variação menor' : '';
+ return {nome, ill, e, mare};
+}
+function moonIcon(e, size){
+ const R=9, k=Math.cos(e*Math.PI/180), rx=Math.abs(k)*R, wax=e<180;
+ const lit = `M0 ${-R} A${R} ${R} 0 0 1 0 ${R} A${rx.toFixed(2)} ${R} 0 0 ${k<0?1:0} 0 ${-R}Z`;
+ return `<svg class="arr" viewBox="-10 -10 20 20" style="width:${size||18}px;height:${size||18}px" aria-hidden="true"><circle r="${R}" fill="#2b3b44" stroke="currentColor" stroke-opacity=".35"/><path d="${lit}" fill="#f6efd9" transform="scale(${wax?1:-1},1)"/></svg>`;
+}
 function build(r, sp){
  const n = r.E[0].length, slots = [];
  for (let i=0;i<n;i++){
@@ -249,7 +265,9 @@ function renderHero(){
  $('hgust').textContent = sm.gmax + ' nós';
  $('hdir').textContent = card(sm.d) + ' ' + Math.round(sm.d) + '°';
  $('hwin').textContent = sm.win;
- $('htides').innerHTML = dayTides(day).map(t => `<span style="border-color:rgba(255,255,255,.35)">${t.ty==='H'?'Preamar':'Baixa-mar'} <b>${hm(t.m)}</b> · ${t.h.toFixed(1)} m</span>`).join('');
+ const mo = moon(day);
+ $('htides').innerHTML = dayTides(day).map(t => `<span style="border-color:rgba(255,255,255,.35)">${t.ty==='H'?'Preamar':'Baixa-mar'} <b>${hm(t.m)}</b> · ${t.h.toFixed(1)} m</span>`).join('')
+  + `<span style="border-color:rgba(255,255,255,.35)">${moonIcon(mo.e)} <b>${mo.nome}</b> · ${mo.ill}% iluminada${mo.mare ? ' · ' + mo.mare : ''}</span>`;
  drawCompass(sm.d, sm.peak);
 }
 function drawCompass(d, k){
@@ -266,7 +284,7 @@ function renderDays(){
   return `<button class="day" data-d="${i}" aria-pressed="${i===day}"><div class="dn">${L.dn}</div><div class="dd">${L.dd}</div>
   <div class="w">${sm.peak}<span style="font-size:13px;font-family:Outfit"> nós</span></div>
   <div class="bar" style="background:${wc(sm.peak)}"></div>
-  <div class="td">${arrow(sm.d,14)} ${card(sm.d)} · raj. ${sm.gmax}<br>Preamar ${td||'–'}</div></button>`;
+  <div class="td">${arrow(sm.d,14)} ${card(sm.d)} · raj. ${sm.gmax}<br>Preamar ${td||'–'}<br>${moonIcon(moon(i).e,14)} ${moon(i).nome}</div></button>`;
  }).join('');
 }
 function renderHours(){
@@ -296,6 +314,7 @@ function drawTide(){
  s.innerHTML = `<rect x="${x(SUN[0])}" y="${pt}" width="${x(SUN[1])-x(SUN[0])}" height="${H-pt-pb}" fill="var(--sand)" opacity=".35"/>${grid}
   <path d="${area}" fill="var(--sea)" opacity=".28"/><path d="${d}" fill="none" stroke="var(--sea)" stroke-width="3"/>${now}${marks}${hrs}`;
  $('tlist').innerHTML = dayTides(day).map(t => `<span>${t.ty==='H'?'▲ Preamar':'▼ Baixa-mar'} <b>${hm(t.m)}</b> · ${t.h.toFixed(1)} m</span>`).join('') || '<span>Sem dados de maré para este dia.</span>';
+ { const mo = moon(day); $('tlist').innerHTML += `<span>${moonIcon(mo.e)} ${mo.nome} · ${mo.ill}%${mo.mare ? ' · ' + mo.mare : ''}</span>`; }
 }
 function drawWeek(){
  const s = $('wsvg'), W = s.clientWidth, H = s.clientHeight; if (!W) return;
