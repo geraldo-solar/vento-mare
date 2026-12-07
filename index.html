@@ -118,18 +118,12 @@ th:first-child,td:first-child{text-align:left}
  </section>
 
  <section class="band" style="padding-top:8px">
-  <div class="wrap grid2">
+  <div class="wrap">
    <div class="card">
     <h2>Hora a hora</h2>
     <p class="sub">Vento médio dos cinco modelos sobre o mar em frente à praia, em nós. Abaixo de 12 nós só com kite grande ou foil.</p>
     <div class="scroll"><table id="hours"></table></div>
     <div class="legend" id="legend"></div>
-   </div>
-   <div class="card">
-    <h2>Maré do dia</h2>
-    <p class="sub">Altura em metros acima do nível de redução, como na tábua da Marinha. Área clara: horário de sol.</p>
-    <div class="fig" id="tfig"><svg id="tsvg" aria-label="Curva da maré"></svg></div>
-    <div class="tides" id="tlist"></div>
    </div>
   </div>
  </section>
@@ -137,7 +131,7 @@ th:first-child,td:first-child{text-align:left}
  <section class="band" style="padding-top:8px">
   <div class="wrap card">
    <h2>Tábua de marés</h2>
-   <p class="sub">Escolha qualquer dia de 2026 ou 2027. A tábua é calculada na hora para o local escolhido no topo.</p>
+   <p class="sub">Escolha qualquer dia de 2026 ou 2027. A tábua é calculada na hora para o local escolhido no topo. Tocar num dia da semana também mostra a maré dele aqui. Altura em metros acima do nível de redução; área clara: horário de sol.</p>
    <div class="tq">
     <button class="nav" id="tPrev" aria-label="Dia anterior">‹</button>
     <input type="date" id="tDate" min="2026-01-01" max="2027-12-31" aria-label="Data da tábua">
@@ -289,21 +283,6 @@ function tideAt(m){
  if (m < T[0].m || m > T[T.length-1].m) return null;
  const f = (m-a.m)/(b.m-a.m); return a.h + (b.h-a.h)*(1-Math.cos(Math.PI*f))/2;
 }
-function drawTide(){
- const s = $('tsvg'), W = s.clientWidth, H = s.clientHeight; if (!W) return;
- const pl=34, pr=10, pt=26, pb=26, x = m => pl + (m/1440)*(W-pl-pr), y = h => pt + (1 - h/5.5)*(H-pt-pb);
- const base = day*1440; let d = '', first = true, x0 = 0, x1 = 0;
- for (let m=0;m<=1440;m+=10){ const h = tideAt(base+m); if (h==null) continue; if (first) x0 = x(m); x1 = x(m); d += (first?'M':'L')+x(m).toFixed(1)+' '+y(h).toFixed(1); first=false; }
- const area = d ? d + `L${x1} ${y(0)}L${x0} ${y(0)}Z` : '';
- const hrs = (W<520?[0,6,12,18,24]:[0,3,6,9,12,15,18,21,24]).map(h => `<text x="${x(h*60)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mute)">${h}h</text>`).join('');
- const grid = [0,1,2,3,4,5].map(v => `<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${pl-6}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${v}</text>`).join('');
- const marks = dayTides(day).map(t => { const X=x(t.m-base), Y=y(t.h), up=t.ty==='H'; return `<circle cx="${X}" cy="${Y}" r="5" fill="${up?'#ff5a3c':'#0a8796'}"/><text x="${Math.min(Math.max(X,30),W-30)}" y="${up?Y-10:Y+18}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">${hm(t.m)}</text>`; }).join('');
- const nm = minsSinceStart() - base; const now = nm>=0 && nm<1440 ? `<line x1="${x(nm)}" x2="${x(nm)}" y1="${pt-10}" y2="${H-pb}" stroke="var(--ink)" stroke-dasharray="3 3"/><text x="${x(nm)+4}" y="${pt-12}" font-size="11" fill="var(--ink)">agora</text>` : '';
- s.innerHTML = `<rect x="${x(SUN[0])}" y="${pt}" width="${x(SUN[1])-x(SUN[0])}" height="${H-pt-pb}" fill="var(--sand)" opacity=".35"/>${grid}
-  <path d="${area}" fill="var(--sea)" opacity=".28"/><path d="${d}" fill="none" stroke="var(--sea)" stroke-width="3"/>${now}${marks}${hrs}`;
- $('tlist').innerHTML = dayTides(day).map(t => `<span>${t.ty==='H'?'▲ Preamar':'▼ Baixa-mar'} <b>${hm(t.m)}</b> · ${t.h.toFixed(1)} m</span>`).join('') || '<span>Sem dados de maré para este dia.</span>';
- { const mo = moon(day); $('tlist').innerHTML += `<span>${moonIcon(mo.e)} ${mo.nome} · ${mo.ill}%${mo.mare ? ' · ' + mo.mare : ''}</span>`; }
-}
 function drawWeek(){
  const s = $('wsvg'), W = s.clientWidth, H = s.clientHeight; if (!W) return;
  const sl = DATA[spot].slots, max = Math.max(30, ...sl.map(z=>z.gmax));
@@ -320,14 +299,13 @@ function renderLegend(){
  $('legend').innerHTML = [['até 9','#c3dde6'],['10–13','#ffd23f'],['14–18','#ff9f1c'],['19–25','#ff5a3c'],['26+','#e0218a']].map(([t,c]) => `<span><i style="background:${c}"></i>${t} nós</span>`).join('');
 }
 function renderAll(){
- renderSpots(); renderHero(); renderDays(); renderHours(); drawTide(); drawWeek(); renderLegend();
+ renderSpots(); renderHero(); renderDays(); renderHours(); drawWeek(); renderLegend();
  $('stamp').textContent = STAMP + ' · Vento sobre o mar, 5 modelos (Open-Meteo), maré calibrada pela estação de Salinópolis';
 }
 
 $('spots').addEventListener('change', e => { spot = e.target.value; renderAll(); });
-$('days').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return; day = +b.dataset.d; renderAll(); });
+$('days').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return; day = +b.dataset.d; renderAll(); if (typeof renderTab === 'function') { tDay = Date.parse(START+'T00:00:00-03:00') + day*864e5; renderTab(); } });
 document.addEventListener('keydown', e => { if (e.target.closest && e.target.closest('input,textarea')) return; if (e.key==='ArrowRight' && day<6){ day++; renderAll(); } if (e.key==='ArrowLeft' && day>0){ day--; renderAll(); } });
-const roT = new ResizeObserver(drawTide); roT.observe($('tsvg'));
 const roW = new ResizeObserver(drawWeek); roW.observe($('wsvg'));
 renderAll();
 
