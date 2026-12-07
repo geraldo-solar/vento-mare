@@ -131,10 +131,10 @@ th:first-child,td:first-child{text-align:left}
  <section class="band" style="padding-top:8px">
   <div class="wrap card">
    <h2>Tábua de marés</h2>
-   <p class="sub">Escolha qualquer dia de 2026 ou 2027. A tábua é calculada na hora para o local escolhido no topo. Tocar num dia da semana também mostra a maré dele aqui. Altura em metros acima do nível de redução; área clara: horário de sol.</p>
+   <p class="sub">Escolha qualquer dia de 2025 a 2027. A tábua é calculada na hora para o local escolhido no topo. Tocar num dia da semana também mostra a maré dele aqui. Altura em metros acima do nível de redução; área clara: horário de sol.</p>
    <div class="tq">
     <button class="nav" id="tPrev" aria-label="Dia anterior">‹</button>
-    <input type="date" id="tDate" min="2026-01-01" max="2027-12-31" aria-label="Data da tábua">
+    <input type="date" id="tDate" min="2025-01-01" max="2027-12-31" aria-label="Data da tábua">
     <button class="nav" id="tNext" aria-label="Próximo dia">›</button>
     <button class="nav hoje" id="tHoje">Hoje</button>
    </div>
@@ -204,6 +204,42 @@ function moonIcon(e, size){
  const lit = `M0 ${-R} A${R} ${R} 0 0 1 0 ${R} A${rx.toFixed(2)} ${R} 0 0 ${k<0?1:0} 0 ${-R}Z`;
  return `<svg class="arr" viewBox="-10 -10 20 20" style="width:${size||18}px;height:${size||18}px" aria-hidden="true"><circle r="${R}" fill="#2b3b44" stroke="currentColor" stroke-opacity=".35"/><path d="${lit}" fill="#f6efd9" transform="scale(${wax?1:-1},1)"/></svg>`;
 }
+const HC = [['M2',28.9841042],['S2',30],['N2',28.4397295],['K1',15.0410686],['O1',13.9430356],['M4',57.9682084],['MS4',58.9841042],['K2',30.0821373],['P1',14.9589314],['Q1',13.3986609],['MN4',57.4238337],['M6',86.9523127],['2N2',27.8953548],['MU2',27.9682084],['L2',29.5284789],['M3',43.4761563],['MK3',44.0251729],['S4',60],['2MS6',87.9682084],['NU2',28.5125831],['J1',15.5854433],['OO1',16.1391017],['MSF',1.0158958],['MM',0.5443747]];
+const TEP = Date.parse('2026-01-01T00:00:00-03:00');
+function harmFit(times, vals){
+ const T = (times[times.length-1]-times[0])/3600e3, use = [];
+ for (const c of HC) if (use.every(u => Math.abs(u[1]-c[1])*T >= 360)) use.push(c);
+ const n = 1 + 2*use.length, A = Array.from({length:n}, () => new Float64Array(n)), b = new Float64Array(n), row = new Float64Array(n);
+ for (let i=0;i<times.length;i++){ const v = vals[i]; if (v == null) continue; const t = (times[i]-TEP)/3600e3; row[0]=1;
+  use.forEach((c,k) => { const a = c[1]*t*Math.PI/180; row[1+2*k]=Math.cos(a); row[2+2*k]=Math.sin(a); });
+  for (let p=0;p<n;p++){ b[p]+=row[p]*v; for (let q=0;q<n;q++) A[p][q]+=row[p]*row[q]; } }
+ for (let p=0;p<n;p++){ let m=p; for (let r=p+1;r<n;r++) if (Math.abs(A[r][p])>Math.abs(A[m][p])) m=r; [A[p],A[m]]=[A[m],A[p]]; [b[p],b[m]]=[b[m],b[p]];
+  for (let r=p+1;r<n;r++){ const f=A[r][p]/A[p][p]; for (let q=p;q<n;q++) A[r][q]-=f*A[p][q]; b[r]-=f*b[p]; } }
+ const x = new Float64Array(n); for (let p=n-1;p>=0;p--){ let s=b[p]; for (let q=p+1;q<n;q++) s-=A[p][q]*x[q]; x[p]=s/A[p][p]; }
+ return {z: x[0], c: use.map((c,k) => [c[1], x[1+2*k], x[2+2*k]]), names: use.map(c=>c[0])};
+}
+function harmAt(H, ms){ const t=(ms-TEP)/3600e3; let s=H.z; for (const [w,a,b] of H.c){ const g=w*t*Math.PI/180; s+=a*Math.cos(g)+b*Math.sin(g); } return s; }
+function harmExt(H, from, to){ const st=6*60e3, out=[]; let p0=harmAt(H,from-st), p1=harmAt(H,from);
+ for (let t=from; t<=to; t+=st){ const p2=harmAt(H,t+st);
+  if ((p1>p0&&p1>=p2)||(p1<p0&&p1<=p2)){ const den=p0-2*p1+p2, off=den?0.5*(p0-p2)/den:0; out.push({ms:t+off*st, v:p1-0.25*(p0-p2)*off, ty:p1>p0?'H':'L'}); }
+  p0=p1; p1=p2; }
+ return out; }
+
+// Maré oficial de Salinópolis: componentes ajustadas à tábua da Marinha (Fundeadouro de Salinópolis, 2025), com correção nodal.
+const SALH = {"z":2.7653,"c":[[28.9841042,"M2",-1.70066,0.85817],[30,"1",-0.16486,-0.50849],[28.4397295,"M2",-0.23722,0.15121],[30.0821373,"K2",0.07584,0.08404],[15.0410686,"K1",-0.03515,-0.0765],[13.9430356,"O1",-0.07037,0.01101],[14.9589314,"1",-0.00507,-0.02424],[13.3986609,"O1",-0.01179,0.00027],[57.9682084,"M2^2",-0.10218,0.01938],[58.9841042,"M2",0.0282,-0.06809],[57.4238337,"M2^2",-0.00811,-0.00533],[86.9523127,"M2^3",0.02409,-0.11618],[27.8953548,"M2",-0.04581,-0.00022],[27.9682084,"M2",-0.04142,0.10194],[28.5125831,"M2",0.01979,0.0155],[29.5284789,"M2",0.01927,-0.01007],[29.9589333,"1",-0.0374,0.00056],[43.4761563,"M3",-0.00343,-0.01943],[44.0251729,"MK3",0.00648,0.00434],[60,"1",-0.00403,0.00614],[87.9682084,"M2^2",0.06568,0.00739],[87.4238337,"M2^2",0.01585,0.0019],[86.407938,"M2^3",-0.01286,-0.0241],[15.5854433,"K1",0.00419,-0.00332],[16.1391017,"OO1",-0.00035,-0.0003],[1.0158958,"M2",-0.01454,0.05533],[0.5443747,"MM",0.02522,0.00672],[0.0410686,"1",0.02647,0.01263],[0.0821373,"1",-0.06472,0.03517],[31.0158958,"M2",-0.03078,-0.00142],[42.9271398,"M2",0.00423,-0.01069],[43.9430356,"O1",0.00784,0.00228],[45.0410686,"K1",0.00184,0.0024],[115.9364166,"M2^4",0.01171,-0.02639],[28.9430356,"M2",0.002,0.01393],[14.9178647,"1",0.0009,0.00023],[15.0821353,"1",0.00349,-0.00532],[15.1232059,"1",0.00129,0.00087],[15,"1",0.00882,0.00266],[30.0410667,"1",-0.02388,-0.01152],[29.0662415,"M2K2",0.00684,0.02223],[89.0662415,"M2K2",0.00239,-0.00314],[29.0251728,"M2",0.01495,0.01903],[57.9271398,"M2^2",0.00564,0.00486],[58.009277,"M2^2",-0.00185,-0.00038],[116.9523127,"M2^3",0.01785,0.01884]]};
+function nodalF(ms){ const D=Math.PI/180, T=(ms-Date.UTC(2000,0,1,12))/(36525*864e5), N=(125.04452-1934.136261*T)*D, c=Math.cos, s=Math.sin;
+ const fM2=1.0004-0.0373*c(N)+0.0002*c(2*N), uM2=-2.14*s(N), fK1=1.0060+0.1150*c(N)-0.0088*c(2*N)+0.0006*c(3*N), uK1=-8.86*s(N)+0.68*s(2*N)-0.07*s(3*N);
+ const fO1=1.0089+0.1871*c(N)-0.0147*c(2*N)+0.0014*c(3*N), uO1=10.80*s(N)-1.34*s(2*N)+0.19*s(3*N), fK2=1.0241+0.2863*c(N)+0.0083*c(2*N)-0.0015*c(3*N), uK2=-17.74*s(N)+0.68*s(2*N)-0.04*s(3*N);
+ return {'1':[1,0],M2:[fM2,uM2],'M2^2':[fM2**2,2*uM2],'M2^3':[fM2**3,3*uM2],'M2^4':[fM2**4,4*uM2],K1:[fK1,uK1],O1:[fO1,uO1],K2:[fK2,uK2],M2K2:[fM2*fK2,uM2+uK2],
+  OO1:[1.1027+0.6504*c(N)+0.0317*c(2*N),-36.68*s(N)+4.02*s(2*N)],MM:[1-0.13*c(N)+0.0013*c(2*N),0],M3:[fM2**1.5,1.5*uM2],MK3:[fM2*fK1,uM2+uK1]}; }
+let nfCache = [0, null];
+function salAt(ms){ const day = Math.floor(ms/864e5); if (nfCache[0] !== day) nfCache = [day, nodalF(ms)]; const nf = nfCache[1], t = (ms-TEP)/3600e3; let v = SALH.z;
+ for (const [w,ty,a,b] of SALH.c){ const [f,u] = nf[ty], g = (w*t+u)*Math.PI/180; v += f*(a*Math.cos(g)+b*Math.sin(g)); } return v; }
+function extFn(fn, from, to){ const st=6*60e3, out=[]; let p0=fn(from-st), p1=fn(from);
+ for (let t=from; t<=to; t+=st){ const p2=fn(t+st); if ((p1>p0&&p1>=p2)||(p1<p0&&p1<=p2)){ const den=p0-2*p1+p2, off=den?0.5*(p0-p2)/den:0; out.push({ms:t+off*st, v:p1-0.25*(p0-p2)*off, ty:p1>p0?'H':'L'}); } p0=p1; p1=p2; }
+ return out; }
+// Dados abertos (Open-Meteo) ajustados à maré oficial de Salinópolis: preamar +47 min, baixa-mar +70 min, altura 2.49 + 1.057 × nível.
+const CAL = {dH:47, dL:70, a:2.49, b:1.057};
 function build(r, sp){
  const n = r.E[0].length, slots = [];
  for (let i=0;i<n;i++){
@@ -211,8 +247,10 @@ function build(r, sp){
   const all = MODS.map(k => r[k] && r[k][0][i] != null ? r[k][0][i] : '–');
   slots.push({m:i*180, s:Math.round(sp.reduce((a,b)=>a+b)/sp.length), mn:Math.min(...sp), mx:Math.max(...sp), sp:all, g:Math.round(gu.reduce((a,b)=>a+b)/gu.length), gmax:Math.max(...gu), d:circMean(ok.map(k => r[k][2][i])), t:r.t[i], p:r.p[i], wh:r.wh[i]});
  }
+ const st0 = Date.parse(START+'T00:00:00-03:00');
  const tide = sp && sp.tref ? (DATA[sp.tref] ? DATA[sp.tref].tide.map(t => ({m: t.m + (t.ty==='H' ? sp.dH : sp.dL), h: sp.a + sp.b*t.h, ty: t.ty})) : [])
-  : r.tide.map(([m,v,ty]) => ({m: m + (ty==='H' ? 25 : 50), h: 2.65 + 0.92*v, ty}));
+  : sp && sp.id === 'atalaia' ? extFn(salAt, st0 - 6*3600e3, st0 + 7*864e5).map(e => ({m: (e.ms - st0)/60e3, h: e.v, ty: e.ty}))
+  : r.tide.map(([m,v,ty]) => ({m: m + (ty==='H' ? CAL.dH : CAL.dL), h: CAL.a + CAL.b*v, ty}));
  return {slots, tide};
 }
 let DATA = {}; for (const s of SPOTS) if (RAW[s.id]) DATA[s.id] = build(RAW[s.id], s);
@@ -300,7 +338,7 @@ function renderLegend(){
 }
 function renderAll(){
  renderSpots(); renderHero(); renderDays(); renderHours(); drawWeek(); renderLegend();
- $('stamp').textContent = STAMP + ' · Vento sobre o mar, 5 modelos (Open-Meteo), maré calibrada pela estação de Salinópolis';
+ $('stamp').textContent = STAMP + ' · Vento sobre o mar, 5 modelos (Open-Meteo), maré pela tábua da Marinha de Salinópolis';
 }
 
 $('spots').addEventListener('change', e => { spot = e.target.value; renderAll(); });
@@ -308,27 +346,6 @@ $('days').addEventListener('click', e => { const b = e.target.closest('[data-d]'
 document.addEventListener('keydown', e => { if (e.target.closest && e.target.closest('input,textarea')) return; if (e.key==='ArrowRight' && day<6){ day++; renderAll(); } if (e.key==='ArrowLeft' && day>0){ day--; renderAll(); } });
 const roW = new ResizeObserver(drawWeek); roW.observe($('wsvg'));
 renderAll();
-
-const HC = [['M2',28.9841042],['S2',30],['N2',28.4397295],['K1',15.0410686],['O1',13.9430356],['M4',57.9682084],['MS4',58.9841042],['K2',30.0821373],['P1',14.9589314],['Q1',13.3986609],['MN4',57.4238337],['M6',86.9523127],['2N2',27.8953548],['MU2',27.9682084],['L2',29.5284789],['M3',43.4761563],['MK3',44.0251729],['S4',60],['2MS6',87.9682084],['NU2',28.5125831],['J1',15.5854433],['OO1',16.1391017],['MSF',1.0158958],['MM',0.5443747]];
-const TEP = Date.parse('2026-01-01T00:00:00-03:00');
-function harmFit(times, vals){
- const T = (times[times.length-1]-times[0])/3600e3, use = [];
- for (const c of HC) if (use.every(u => Math.abs(u[1]-c[1])*T >= 360)) use.push(c);
- const n = 1 + 2*use.length, A = Array.from({length:n}, () => new Float64Array(n)), b = new Float64Array(n), row = new Float64Array(n);
- for (let i=0;i<times.length;i++){ const v = vals[i]; if (v == null) continue; const t = (times[i]-TEP)/3600e3; row[0]=1;
-  use.forEach((c,k) => { const a = c[1]*t*Math.PI/180; row[1+2*k]=Math.cos(a); row[2+2*k]=Math.sin(a); });
-  for (let p=0;p<n;p++){ b[p]+=row[p]*v; for (let q=0;q<n;q++) A[p][q]+=row[p]*row[q]; } }
- for (let p=0;p<n;p++){ let m=p; for (let r=p+1;r<n;r++) if (Math.abs(A[r][p])>Math.abs(A[m][p])) m=r; [A[p],A[m]]=[A[m],A[p]]; [b[p],b[m]]=[b[m],b[p]];
-  for (let r=p+1;r<n;r++){ const f=A[r][p]/A[p][p]; for (let q=p;q<n;q++) A[r][q]-=f*A[p][q]; b[r]-=f*b[p]; } }
- const x = new Float64Array(n); for (let p=n-1;p>=0;p--){ let s=b[p]; for (let q=p+1;q<n;q++) s-=A[p][q]*x[q]; x[p]=s/A[p][p]; }
- return {z: x[0], c: use.map((c,k) => [c[1], x[1+2*k], x[2+2*k]]), names: use.map(c=>c[0])};
-}
-function harmAt(H, ms){ const t=(ms-TEP)/3600e3; let s=H.z; for (const [w,a,b] of H.c){ const g=w*t*Math.PI/180; s+=a*Math.cos(g)+b*Math.sin(g); } return s; }
-function harmExt(H, from, to){ const st=6*60e3, out=[]; let p0=harmAt(H,from-st), p1=harmAt(H,from);
- for (let t=from; t<=to; t+=st){ const p2=harmAt(H,t+st);
-  if ((p1>p0&&p1>=p2)||(p1<p0&&p1<=p2)){ const den=p0-2*p1+p2, off=den?0.5*(p0-p2)/den:0; out.push({ms:t+off*st, v:p1-0.25*(p0-p2)*off, ty:p1>p0?'H':'L'}); }
-  p0=p1; p1=p2; }
- return out; }
 
 // Tábua de marés para qualquer data: ajusta as componentes harmônicas da maré aos dados do Open-Meteo e prevê o dia escolhido.
 const HFIT = {}, ymd = ms => new Date(ms - 3*3600e3).toISOString().slice(0,10);
@@ -350,10 +367,12 @@ async function fitFor(id){
  throw new Error('sem dados');
 }
 async function tableFor(id, dayMs){
- const sp = SPOTS.find(s => s.id === id), src = sp.tref || id, H = await fitFor(src);
- const ext = harmExt(H, dayMs - 6*3600e3, dayMs + 30*3600e3).map(e => ({ms: e.ms + (e.ty==='H' ? 25 : 50)*60e3, h: 2.65 + 0.92*e.v, ty: e.ty}));
+ const sp = SPOTS.find(s => s.id === id), src = sp.tref || id;
+ let ext, days = null;
+ if (src === 'atalaia') ext = extFn(salAt, dayMs - 6*3600e3, dayMs + 30*3600e3).map(e => ({ms: e.ms, h: e.v, ty: e.ty}));
+ else { const H = await fitFor(src); days = H.days; ext = harmExt(H, dayMs - 6*3600e3, dayMs + 30*3600e3).map(e => ({ms: e.ms + (e.ty==='H' ? CAL.dH : CAL.dL)*60e3, h: CAL.a + CAL.b*e.v, ty: e.ty})); }
  const out = sp.tref ? ext.map(e => ({ms: e.ms + (e.ty==='H' ? sp.dH : sp.dL)*60e3, h: sp.a + sp.b*e.h, ty: e.ty})) : ext;
- return {all: out.map(e => ({m: (e.ms - dayMs)/60e3, h: e.h, ty: e.ty})), days: H.days};
+ return {all: out.map(e => ({m: (e.ms - dayMs)/60e3, h: e.h, ty: e.ty})), days, oficial: src === 'atalaia'};
 }
 let tDay = Date.parse(ymd(Date.now())+'T00:00:00-03:00'), tSeq = 0;
 function chartTide(svg, T, nowMin){
@@ -382,13 +401,15 @@ async function renderTab(){
   $('t2list').innerHTML = `<span><b>${DN[d.getUTCDay()]}, ${d.getUTCDate()}/${d.getUTCMonth()+1}/${d.getUTCFullYear()}</b> · ${esc(sp.nome)}</span>`
    + L.map(t => `<span>${t.ty==='H'?'▲ Preamar':'▼ Baixa-mar'} <b>${hm(t.m)}</b> · ${t.h.toFixed(1)} m</span>`).join('')
    + `<span>${moonIcon(mo.e)} ${mo.nome} · ${mo.ill}%${mo.mare ? ' · ' + mo.mare : ''}</span>`;
-  $('t2stat').textContent = `Calculada com ${r.days} dias de dados de nível do mar e ajustada à tábua de Salinópolis${sp.tref ? ', com o atraso da baía' : ''}. Erro típico de 10 a 20 minutos e 20 cm.`;
+  $('t2stat').textContent = id === 'atalaia' ? 'Calculada com as componentes da tábua oficial da Marinha (Fundeadouro de Salinópolis). Diferença típica para a tábua oficial: 8 minutos e 5 cm.'
+   : sp.tref ? 'Calculada a partir da tábua oficial de Salinópolis, com o atraso e a altura da baía tirados das tábuas de Mosqueiro e Belém. É uma estimativa: diferença típica de 15 a 30 minutos.'
+   : `Estimativa feita com ${r.days} dias de dados de nível do mar (Open-Meteo), ajustada à tábua oficial de Salinópolis. Diferença típica de 15 a 20 minutos e 20 cm.`;
   drawTab();
  } catch(e) { if (seq === tSeq) { $('t2stat').textContent = 'Não consegui calcular a tábua agora. Confira a conexão com a internet e tente de novo.'; $('t2list').innerHTML = ''; } }
 }
 function drawTab(){ if (tLast) chartTide($('t2svg'), tLast.T, (Date.now() - tLast.dayMs)/60e3); }
-$('tDate').addEventListener('change', e => { const v = e.target.value; if (!v) return; const ms = Date.parse(v+'T00:00:00-03:00'); if (ms >= Date.parse('2026-01-01T00:00:00-03:00') && ms <= Date.parse('2027-12-31T00:00:00-03:00')) { tDay = ms; renderTab(); } });
-$('tPrev').addEventListener('click', () => { if (tDay > Date.parse('2026-01-01T00:00:00-03:00')) { tDay -= 864e5; renderTab(); } });
+$('tDate').addEventListener('change', e => { const v = e.target.value; if (!v) return; const ms = Date.parse(v+'T00:00:00-03:00'); if (ms >= Date.parse('2025-01-01T00:00:00-03:00') && ms <= Date.parse('2027-12-31T00:00:00-03:00')) { tDay = ms; renderTab(); } });
+$('tPrev').addEventListener('click', () => { if (tDay > Date.parse('2025-01-01T00:00:00-03:00')) { tDay -= 864e5; renderTab(); } });
 $('tNext').addEventListener('click', () => { if (tDay < Date.parse('2027-12-31T00:00:00-03:00')) { tDay += 864e5; renderTab(); } });
 $('tHoje').addEventListener('click', () => { tDay = Date.parse(ymd(Date.now())+'T00:00:00-03:00'); renderTab(); });
 $('spots').addEventListener('change', renderTab);
@@ -410,8 +431,8 @@ async function live(sp){
  try {
   const res = await Promise.allSettled(SPOTS.map(live));
   if (res[0].status !== 'fulfilled') return;
-  res.forEach((x, i) => { if (x.status === 'fulfilled') DATA[SPOTS[i].id] = build(x.value.r, SPOTS[i]); });
-  START = res[0].value.start; STAMP = 'Previsão ao vivo, atualizada agora';
+  START = res[0].value.start;
+  res.forEach((x, i) => { if (x.status === 'fulfilled') DATA[SPOTS[i].id] = build(x.value.r, SPOTS[i]); }); STAMP = 'Previsão ao vivo, atualizada agora';
   const ms = minsSinceStart(); day = Math.min(6, Math.max(0, Math.floor(ms/1440)));
   renderAll();
  } catch(e) { /* sem acesso à internet a partir do visualizador: segue com a previsão salva */ }
