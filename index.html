@@ -75,6 +75,7 @@ th:first-child,td:first-child{text-align:left}
 .tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--sand);color:#5a3b06;margin-left:6px;vertical-align:2px}
 .note{font-size:14px;color:var(--mute);max-width:70ch}
 .cmp td,.cmp th{white-space:normal}
+.tq{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.tq input{font:600 16px Outfit,sans-serif;min-height:44px;padding:8px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}.nav{font:700 20px Outfit,sans-serif;min-width:44px;min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}.nav.hoje{font-size:15px;padding:0 14px}.nav:focus-visible,.tq input:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
 @media(max-width:820px){.hero,.grid2{grid-template-columns:minmax(0,1fr)}.comp{max-width:280px}}
 @media(max-width:600px){table{font-size:13px}.facts b{font-size:15px;white-space:normal}.facts{gap:6px}.facts div{padding:8px}.hide-s{display:none}}
 @media(prefers-reduced-motion:no-preference){#needle{transition:transform .6s cubic-bezier(.3,1.4,.5,1)}}
@@ -133,6 +134,22 @@ th:first-child,td:first-child{text-align:left}
   </div>
  </section>
 
+ <section class="band" style="padding-top:8px">
+  <div class="wrap card">
+   <h2>Tábua de marés</h2>
+   <p class="sub">Escolha qualquer dia de 2026 ou 2027. A tábua é calculada na hora para o local escolhido no topo.</p>
+   <div class="tq">
+    <button class="nav" id="tPrev" aria-label="Dia anterior">‹</button>
+    <input type="date" id="tDate" min="2026-01-01" max="2027-12-31" aria-label="Data da tábua">
+    <button class="nav" id="tNext" aria-label="Próximo dia">›</button>
+    <button class="nav hoje" id="tHoje">Hoje</button>
+   </div>
+   <div class="grid2" style="margin-top:14px">
+    <div class="fig"><svg id="t2svg" aria-label="Curva da maré na data escolhida"></svg></div>
+    <div><div class="tides" id="t2list" style="margin-top:0"></div><p class="sub" id="t2stat" style="margin-top:12px"></p></div>
+   </div>
+  </div>
+ </section>
  <section class="band" style="padding-top:8px">
   <div class="wrap card">
    <h2>A semana inteira</h2>
@@ -314,6 +331,91 @@ const roT = new ResizeObserver(drawTide); roT.observe($('tsvg'));
 const roW = new ResizeObserver(drawWeek); roW.observe($('wsvg'));
 renderAll();
 
+const HC = [['M2',28.9841042],['S2',30],['N2',28.4397295],['K1',15.0410686],['O1',13.9430356],['M4',57.9682084],['MS4',58.9841042],['K2',30.0821373],['P1',14.9589314],['Q1',13.3986609],['MN4',57.4238337],['M6',86.9523127],['2N2',27.8953548],['MU2',27.9682084],['L2',29.5284789],['M3',43.4761563],['MK3',44.0251729],['S4',60],['2MS6',87.9682084],['NU2',28.5125831],['J1',15.5854433],['OO1',16.1391017],['MSF',1.0158958],['MM',0.5443747]];
+const TEP = Date.parse('2026-01-01T00:00:00-03:00');
+function harmFit(times, vals){
+ const T = (times[times.length-1]-times[0])/3600e3, use = [];
+ for (const c of HC) if (use.every(u => Math.abs(u[1]-c[1])*T >= 360)) use.push(c);
+ const n = 1 + 2*use.length, A = Array.from({length:n}, () => new Float64Array(n)), b = new Float64Array(n), row = new Float64Array(n);
+ for (let i=0;i<times.length;i++){ const v = vals[i]; if (v == null) continue; const t = (times[i]-TEP)/3600e3; row[0]=1;
+  use.forEach((c,k) => { const a = c[1]*t*Math.PI/180; row[1+2*k]=Math.cos(a); row[2+2*k]=Math.sin(a); });
+  for (let p=0;p<n;p++){ b[p]+=row[p]*v; for (let q=0;q<n;q++) A[p][q]+=row[p]*row[q]; } }
+ for (let p=0;p<n;p++){ let m=p; for (let r=p+1;r<n;r++) if (Math.abs(A[r][p])>Math.abs(A[m][p])) m=r; [A[p],A[m]]=[A[m],A[p]]; [b[p],b[m]]=[b[m],b[p]];
+  for (let r=p+1;r<n;r++){ const f=A[r][p]/A[p][p]; for (let q=p;q<n;q++) A[r][q]-=f*A[p][q]; b[r]-=f*b[p]; } }
+ const x = new Float64Array(n); for (let p=n-1;p>=0;p--){ let s=b[p]; for (let q=p+1;q<n;q++) s-=A[p][q]*x[q]; x[p]=s/A[p][p]; }
+ return {z: x[0], c: use.map((c,k) => [c[1], x[1+2*k], x[2+2*k]]), names: use.map(c=>c[0])};
+}
+function harmAt(H, ms){ const t=(ms-TEP)/3600e3; let s=H.z; for (const [w,a,b] of H.c){ const g=w*t*Math.PI/180; s+=a*Math.cos(g)+b*Math.sin(g); } return s; }
+function harmExt(H, from, to){ const st=6*60e3, out=[]; let p0=harmAt(H,from-st), p1=harmAt(H,from);
+ for (let t=from; t<=to; t+=st){ const p2=harmAt(H,t+st);
+  if ((p1>p0&&p1>=p2)||(p1<p0&&p1<=p2)){ const den=p0-2*p1+p2, off=den?0.5*(p0-p2)/den:0; out.push({ms:t+off*st, v:p1-0.25*(p0-p2)*off, ty:p1>p0?'H':'L'}); }
+  p0=p1; p1=p2; }
+ return out; }
+
+// Tábua de marés para qualquer data: ajusta as componentes harmônicas da maré aos dados do Open-Meteo e prevê o dia escolhido.
+const HFIT = {}, ymd = ms => new Date(ms - 3*3600e3).toISOString().slice(0,10);
+async function fitFor(id){
+ if (HFIT[id]) return HFIT[id];
+ try { const c = JSON.parse(localStorage.getItem('vm-h2-'+id) || 'null'); if (c && Date.now() - c.at < 7*864e5) return HFIT[id] = c; } catch(e){}
+ const sp = SPOTS.find(s => s.id === id), now = Date.now(), base = `https://marine-api.open-meteo.com/v1/marine?latitude=${sp.lat+0.03}&longitude=${sp.lon}&hourly=sea_level_height_msl&timezone=America%2FBelem&cell_selection=sea`;
+ const tries = [`&start_date=${ymd(now-365*864e5)}&end_date=${ymd(now+6*864e5)}`, `&start_date=${ymd(now-200*864e5)}&end_date=${ymd(now+6*864e5)}`, `&past_days=92&forecast_days=7`];
+ for (const q of tries){
+  try {
+   const j = await fetch(base+q).then(r => r.json()); if (!j.hourly) continue;
+   const times = j.hourly.time.map(t => Date.parse(t+':00-03:00')), vals = j.hourly.sea_level_height_msl;
+   const okN = vals.filter(v => v != null).length; if (okN < 24*60) continue;
+   const H = harmFit(times, vals); H.at = now; H.days = Math.round(okN/24);
+   try { localStorage.setItem('vm-h2-'+id, JSON.stringify(H)); } catch(e){}
+   return HFIT[id] = H;
+  } catch(e){}
+ }
+ throw new Error('sem dados');
+}
+async function tableFor(id, dayMs){
+ const sp = SPOTS.find(s => s.id === id), src = sp.tref || id, H = await fitFor(src);
+ const ext = harmExt(H, dayMs - 6*3600e3, dayMs + 30*3600e3).map(e => ({ms: e.ms + (e.ty==='H' ? 25 : 50)*60e3, h: 2.65 + 0.92*e.v, ty: e.ty}));
+ const out = sp.tref ? ext.map(e => ({ms: e.ms + (e.ty==='H' ? sp.dH : sp.dL)*60e3, h: sp.a + sp.b*e.h, ty: e.ty})) : ext;
+ return {all: out.map(e => ({m: (e.ms - dayMs)/60e3, h: e.h, ty: e.ty})), days: H.days};
+}
+let tDay = Date.parse(ymd(Date.now())+'T00:00:00-03:00'), tSeq = 0;
+function chartTide(svg, T, nowMin){
+ const W = svg.clientWidth, H = svg.clientHeight; if (!W) return;
+ const at = m => { for (let i=0;i<T.length-1;i++) if (T[i].m <= m && T[i+1].m >= m){ const a=T[i], b=T[i+1], f=(m-a.m)/(b.m-a.m); return a.h+(b.h-a.h)*(1-Math.cos(Math.PI*f))/2; } return null; };
+ const pl=34, pr=10, pt=26, pb=26, x = m => pl + (m/1440)*(W-pl-pr), y = h => pt + (1 - h/5.5)*(H-pt-pb);
+ let d = '', x0 = 0, x1 = 0;
+ for (let m=0;m<=1440;m+=10){ const h = at(m); if (h==null) continue; if (!d) x0 = x(m); x1 = x(m); d += (d?'L':'M')+x(m).toFixed(1)+' '+y(h).toFixed(1); }
+ const hrs = (W<520?[0,6,12,18,24]:[0,3,6,9,12,15,18,21,24]).map(h => `<text x="${x(h*60)}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--mute)">${h}h</text>`).join('');
+ const grid = [0,1,2,3,4,5].map(v => `<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${pl-6}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${v}</text>`).join('');
+ const marks = T.filter(t => t.m >= 0 && t.m < 1440).map(t => { const X=x(t.m), Y=y(t.h), up=t.ty==='H'; return `<circle cx="${X}" cy="${Y}" r="5" fill="${up?'#ff5a3c':'#0a8796'}"/><text x="${Math.min(Math.max(X,30),W-30)}" y="${up?Y-10:Y+18}" text-anchor="middle" font-size="12" font-weight="700" fill="var(--ink)">${hm(t.m)}</text>`; }).join('');
+ const now = nowMin>=0 && nowMin<1440 ? `<line x1="${x(nowMin)}" x2="${x(nowMin)}" y1="${pt-10}" y2="${H-pb}" stroke="var(--ink)" stroke-dasharray="3 3"/><text x="${x(nowMin)+4}" y="${pt-12}" font-size="11" fill="var(--ink)">agora</text>` : '';
+ svg.innerHTML = `<rect x="${x(SUN[0])}" y="${pt}" width="${x(SUN[1])-x(SUN[0])}" height="${H-pt-pb}" fill="var(--sand)" opacity=".35"/>${grid}
+  ${d ? `<path d="${d}L${x1} ${y(0)}L${x0} ${y(0)}Z" fill="var(--sea)" opacity=".28"/><path d="${d}" fill="none" stroke="var(--sea)" stroke-width="3"/>` : ''}${now}${marks}${hrs}`;
+}
+let tLast = null;
+async function renderTab(){
+ const seq = ++tSeq, id = spot, dayMs = tDay;
+ $('tDate').value = ymd(dayMs + 12*3600e3);
+ $('t2stat').textContent = 'Calculando a tábua…';
+ try {
+  const r = await tableFor(id, dayMs); if (seq !== tSeq) return;
+  tLast = {T: r.all, dayMs};
+  const L = r.all.filter(t => t.m >= 0 && t.m < 1440), mo = moon(Math.round((dayMs - Date.parse(START+'T00:00:00-03:00'))/864e5));
+  const d = new Date(dayMs + 12*3600e3), sp = SPOTS.find(s => s.id === id);
+  $('t2list').innerHTML = `<span><b>${DN[d.getUTCDay()]}, ${d.getUTCDate()}/${d.getUTCMonth()+1}/${d.getUTCFullYear()}</b> · ${esc(sp.nome)}</span>`
+   + L.map(t => `<span>${t.ty==='H'?'▲ Preamar':'▼ Baixa-mar'} <b>${hm(t.m)}</b> · ${t.h.toFixed(1)} m</span>`).join('')
+   + `<span>${moonIcon(mo.e)} ${mo.nome} · ${mo.ill}%${mo.mare ? ' · ' + mo.mare : ''}</span>`;
+  $('t2stat').textContent = `Calculada com ${r.days} dias de dados de nível do mar e ajustada à tábua de Salinópolis${sp.tref ? ', com o atraso da baía' : ''}. Erro típico de 10 a 20 minutos e 20 cm.`;
+  drawTab();
+ } catch(e) { if (seq === tSeq) { $('t2stat').textContent = 'Não consegui calcular a tábua agora. Confira a conexão com a internet e tente de novo.'; $('t2list').innerHTML = ''; } }
+}
+function drawTab(){ if (tLast) chartTide($('t2svg'), tLast.T, (Date.now() - tLast.dayMs)/60e3); }
+$('tDate').addEventListener('change', e => { const v = e.target.value; if (!v) return; const ms = Date.parse(v+'T00:00:00-03:00'); if (ms >= Date.parse('2026-01-01T00:00:00-03:00') && ms <= Date.parse('2027-12-31T00:00:00-03:00')) { tDay = ms; renderTab(); } });
+$('tPrev').addEventListener('click', () => { if (tDay > Date.parse('2026-01-01T00:00:00-03:00')) { tDay -= 864e5; renderTab(); } });
+$('tNext').addEventListener('click', () => { if (tDay < Date.parse('2027-12-31T00:00:00-03:00')) { tDay += 864e5; renderTab(); } });
+$('tHoje').addEventListener('click', () => { tDay = Date.parse(ymd(Date.now())+'T00:00:00-03:00'); renderTab(); });
+$('spots').addEventListener('change', renderTab);
+const roT2 = new ResizeObserver(drawTab); roT2.observe($('t2svg'));
+renderTab();
 // Atualização ao vivo: funciona quando a página roda fora do visualizador (por ex. hospedada num site próprio).
 async function live(sp){
  const w = `https://api.open-meteo.com/v1/forecast?latitude=${sp.lat}&longitude=${sp.lon}&cell_selection=sea&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,temperature_2m,precipitation_probability&models=ecmwf_ifs025,gfs_seamless,icon_seamless,ukmo_seamless,meteofrance_seamless&wind_speed_unit=kn&timezone=America%2FBelem&forecast_days=7`;
