@@ -257,6 +257,8 @@ function build(r, sp){
 let DATA = {}; for (const s of SPOTS) if (RAW[s.id]) DATA[s.id] = build(RAW[s.id], s);
 
 let spot = 'atalaia', day = 0;
+// Primeiro dia mostrado: hoje (a previsão salva pode ter começado dias antes).
+const first = () => Math.min(6, Math.max(0, Math.floor(minsSinceStart()/1440)));
 
 function belemNow(){ const d = new Date(Date.now() - 3*3600e3); return d; }
 function minsSinceStart(){ const st = Date.parse(START+'T00:00:00-03:00'); return (Date.now() - st)/60000; }
@@ -290,7 +292,7 @@ function renderSpots(){
 }
 function renderHero(){
  const sm = summary(day), L = dayLabel(day), sp = SPOTS.find(s => s.id===spot);
- $('hday').textContent = `${day===0 && minsSinceStart()<1440 ? 'Hoje, ' : ''}${L.dn} ${L.dd} · ${sp.praia}, das 9h às 18h`;
+ $('hday').textContent = `${day===Math.floor(minsSinceStart()/1440) ? 'Hoje, ' : ''}${L.dn} ${L.dd} · ${sp.praia}, das 9h às 18h`;
  $('hwind').innerHTML = `${sm.lo===sm.peak ? sm.peak : sm.lo+'–'+sm.peak}<small>nós</small>`;
  const [rt, rc] = rating(sm.peak); const h = $('hrate'); h.textContent = rt; h.style.background = rc;
  $('hgust').textContent = sm.gmax + ' nós';
@@ -311,7 +313,7 @@ function drawCompass(d, k){
  $('compass').setAttribute('aria-label', `Vento de ${card(d)}, até ${k} nós`);
 }
 function renderDays(){
- $('days').innerHTML = Array.from({length:7}, (_,i) => {
+ $('days').innerHTML = Array.from({length:7-first()}, (_,j) => { const i = j + first();
   const sm = summary(i), L = dayLabel(i), wx = weather(i), td = dayTides(i).filter(t=>t.ty==='H').map(t=>hm(t.m)).join(' · ');
   return `<button class="day" data-d="${i}" aria-pressed="${i===day}"><div class="dn">${L.dn}</div><div class="dd">${L.dd}</div>
   ${wx ? `<div class="wx" title="${wx.txt}"><span class="wi">${wx.ic}</span> ${wx.tn}–${wx.tx}°<br><span class="pp">💧 ${wx.pp}%</span></div>` : ''}
@@ -356,9 +358,9 @@ function renderAll(){
 
 $('spots').addEventListener('change', e => { spot = e.target.value; renderAll(); });
 $('days').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return; day = +b.dataset.d; renderAll(); if (typeof renderTab === 'function') { tDay = Date.parse(START+'T00:00:00-03:00') + day*864e5; renderTab(); } });
-document.addEventListener('keydown', e => { if (e.target.closest && e.target.closest('input,textarea')) return; if (e.key==='ArrowRight' && day<6){ day++; renderAll(); } if (e.key==='ArrowLeft' && day>0){ day--; renderAll(); } });
+document.addEventListener('keydown', e => { if (e.target.closest && e.target.closest('input,textarea')) return; if (e.key==='ArrowRight' && day<6){ day++; renderAll(); } if (e.key==='ArrowLeft' && day>first()){ day--; renderAll(); } });
 const roW = new ResizeObserver(drawWeek); roW.observe($('wsvg'));
-renderAll();
+day = first(); renderAll();
 
 // Tábua de marés para qualquer data: ajusta as componentes harmônicas da maré aos dados do Open-Meteo e prevê o dia escolhido.
 const HFIT = {}, ymd = ms => new Date(ms - 3*3600e3).toISOString().slice(0,10);
